@@ -9,49 +9,34 @@ pub fn main(init: std.process.Init) !void {
     try day.solve();
 }
 
-const kv = struct {
-    key: u16,
-    value: u16,
-
-    fn lessThan(_: void, a: @This(), b: @This()) bool {
-        return a.value > b.value;
-    }
-};
-
-fn computeResult(items: []const kv, a: usize, b: usize, c: usize) u64 {
-    return @as(u64, items[a].key) * @as(u64, items[b].key) * @as(u64, items[c].key);
+fn byCountDesc(counts: *const [1000]u16, a: u16, b: u16) bool {
+    return counts[a] > counts[b];
 }
 
 fn solve(reader: *std.Io.Reader, part: Part) !u64 {
-    var arena = std.heap.ArenaAllocator.init(std.heap.page_allocator);
-    defer arena.deinit();
-
-    const allocator = arena.allocator();
-
-    var map: std.AutoHashMap(u16, u16) = .init(allocator);
-    defer map.deinit();
-
+    var counts: [1000]u16 = @splat(0);
     while (try reader.takeDelimiter('\n')) |line| {
-        const key = try std.fmt.parseInt(u16, line, 10);
-        const value = map.get(key) orelse 0;
-        try map.put(key, value + 1);
+        counts[try std.fmt.parseInt(u16, line, 10)] += 1;
     }
 
-    var list: std.ArrayList(kv) = try .initCapacity(allocator, map.count());
-    defer list.deinit(allocator);
-
-    var it = map.iterator();
-    while (it.next()) |entry| {
-        list.appendAssumeCapacity(.{ .key = entry.key_ptr.*, .value = entry.value_ptr.* });
+    var n: usize = 0;
+    var set: [1000]u16 = undefined;
+    for (counts, 0..) |value, key| {
+        if (value == 0) continue;
+        set[n] = @intCast(key);
+        n += 1;
     }
-    std.mem.sort(kv, list.items, {}, kv.lessThan);
+    const seen = set[0..n];
+    std.mem.sort(u16, seen, &counts, byCountDesc);
 
-    const last = list.items.len;
-
-    return switch (part) {
-        .one => return computeResult(list.items, 0, 1, 2),
-        .two => return computeResult(list.items, last - 1, last - 2, last - 3),
+    const picked = switch (part) {
+        .one => seen[0..3],
+        .two => seen[n - 3 ..],
     };
+
+    var result: u64 = 1;
+    for (picked) |v| result *= v;
+    return result;
 }
 
 const test_input =
@@ -80,12 +65,10 @@ const test_input =
 
 test "tests part 1" {
     var reader = std.Io.Reader.fixed(test_input);
-    const one = try solve(&reader, .one);
-    try std.testing.expectEqual(186276, one);
+    try std.testing.expectEqual(186276, try solve(&reader, .one));
 }
 
 test "tests part 2" {
     var reader = std.Io.Reader.fixed(test_input);
-    const one = try solve(&reader, .two);
-    try std.testing.expectEqual(193050, one);
+    try std.testing.expectEqual(193050, try solve(&reader, .two));
 }
