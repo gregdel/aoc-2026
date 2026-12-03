@@ -13,6 +13,25 @@ pub const Direction = enum {
 
 pub const all_directions = std.meta.tags(Direction).*;
 
+pub const Vector = struct {
+    u: isize,
+    v: isize,
+
+    pub fn from(a: Point, b: Point) Vector {
+        const ax, const ay, const bx, const by = .{
+            @as(isize, @intCast(a.x)),
+            @as(isize, @intCast(a.y)),
+            @as(isize, @intCast(b.x)),
+            @as(isize, @intCast(b.y)),
+        };
+        return .{ .u = bx - ax, .v = by - ay };
+    }
+
+    pub fn rotate90Clockwise(self: Vector) Vector {
+        return .{ .u = -self.v, .v = self.u };
+    }
+};
+
 pub const Point = struct {
     x: usize,
     y: usize,
@@ -24,6 +43,10 @@ pub const Point = struct {
             .y = y,
             .value = value,
         };
+    }
+
+    pub fn is(self: Point, c: u8) bool {
+        return self.value == c;
     }
 
     pub fn format(self: Point, writer: *std.Io.Writer) std.Io.Writer.Error!void {
@@ -84,7 +107,7 @@ pub const Map = struct {
         };
     }
 
-    pub fn format(self: Map, writer: *std.Io.Writer) std.Io.Writer.Error!void {
+    pub fn format(self: *const Map, writer: *std.Io.Writer) std.Io.Writer.Error!void {
         for (0..self.height) |y| {
             const offset = y * self.width;
             _ = try writer.write(self.data[offset .. offset + self.width]);
@@ -121,6 +144,13 @@ pub const Map = struct {
 
     pub fn updatePoint(self: *Map, point: Point, value: u8) void {
         self.update(point.x, point.y, value);
+    }
+
+    pub fn getVec(self: *Map, point: Point, vector: Vector) ?Point {
+        const x: isize = @as(isize, @intCast(point.x)) + vector.u;
+        const y: isize = @as(isize, @intCast(point.y)) + vector.v;
+        if (x < 0 or y < 0) return null;
+        return self.get(@as(usize, @intCast(x)), @as(usize, @intCast(y)));
     }
 
     pub fn get(self: *Map, x: usize, y: usize) ?Point {

@@ -6,20 +6,16 @@ pub fn build(b: *std.Build) !void {
     });
     const optimize = b.standardOptimizeOption(.{});
 
-    var buf: [64]u8 = undefined;
     const day = b.option(u8, "day", "Day to run") orelse 0;
-
-    const file = try std.fmt.bufPrint(&buf, "src/days/{d:0>2}.zig", .{day});
-
-    const mod = b.addModule("aoc", .{
-        .root_source_file = b.path(file),
-        .target = target,
-        .optimize = optimize,
-    });
+    const part = b.option(u8, "part", "Part to test (all parts if omitted)");
 
     const exe = b.addExecutable(.{
         .name = "aoc",
-        .root_module = mod,
+        .root_module = b.createModule(.{
+            .root_source_file = b.path(b.fmt("src/days/{d:0>2}.zig", .{day})),
+            .target = target,
+            .optimize = optimize,
+        }),
     });
 
     b.installArtifact(exe);
@@ -31,19 +27,15 @@ pub fn build(b: *std.Build) !void {
 
     run_cmd.step.dependOn(b.getInstallStep());
 
-    const mod_tests = b.addTest(.{
-        .root_module = mod,
-    });
-
-    const run_mod_tests = b.addRunArtifact(mod_tests);
+    const filters: []const []const u8 = if (part) |p| &.{b.fmt("part {d}", .{p})} else &.{};
 
     const exe_tests = b.addTest(.{
         .root_module = exe.root_module,
+        .filters = filters,
     });
 
     const run_exe_tests = b.addRunArtifact(exe_tests);
 
     const test_step = b.step("test", "Run tests");
-    test_step.dependOn(&run_mod_tests.step);
     test_step.dependOn(&run_exe_tests.step);
 }
