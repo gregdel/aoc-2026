@@ -7,16 +7,16 @@ fn BarCode(comptime cap: usize) type {
     return struct {
         const Self = @This();
 
-        data: [cap]?Color = undefined,
+        data: [cap]?u8 = undefined,
         len: usize = 0,
 
         fn append(self: *Self, input: []const u8) !void {
             if (self.len + input.len > cap) return error.TooLong;
-            for (input, self.data[self.len..][0..input.len]) |c, *d| d.* = try Color.fromChar(c);
+            for (input, self.data[self.len..][0..input.len]) |c, *d| d.* = if (c != '?') c else null;
             self.len += input.len;
         }
 
-        fn colors(self: *const Self) []const ?Color {
+        fn colors(self: *const Self) []const ?u8 {
             return self.data[0..self.len];
         }
 
@@ -48,32 +48,6 @@ fn BarCode(comptime cap: usize) type {
         }
     };
 }
-
-const Color = enum {
-    red,
-    orange,
-    yellow,
-    green,
-    blue,
-    violet,
-
-    fn fromChar(char: u8) !?Color {
-        return switch (char) {
-            'r' => .red,
-            'o' => .orange,
-            'y' => .yellow,
-            'g' => .green,
-            'b' => .blue,
-            'v' => .violet,
-            '?' => null,
-            else => error.InvalidChar,
-        };
-    }
-
-    fn toChar(self: Color) u8 {
-        return @tagName(self)[0];
-    }
-};
 
 pub fn main(init: std.process.Init) !void {
     var day = try Day.init(init, 4, solve);
